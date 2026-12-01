@@ -1,0 +1,141 @@
+{
+    "name": "pl_windrose_incremental_demo",
+    "objectId": "28165497-9e01-4210-b0e8-c32d8b837009",
+    "properties": {
+        "activities": [
+            {
+                "name": "Lookup_Last_Watermark",
+                "type": "Lookup",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "source": {
+                        "type": "DataWarehouseSource",
+                        "sqlReaderQuery": "\nSELECT\n    CONVERT(\n        VARCHAR(33),\n        last_successful_watermark,\n        126\n    ) AS last_watermark\nFROM dbo.weather_wm_control\nWHERE pipeline_name = 'weather_wm_demo';\n",
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                    },
+                    "datasetSettings": {
+                        "annotations": [],
+                        "linkedService": {
+                            "name": "windrose_wh",
+                            "properties": {
+                                "annotations": [],
+                                "type": "DataWarehouse",
+                                "typeProperties": {
+                                    "endpoint": "jneyfr7siekupcvcoqo24f3pv4-oobwzu6xsbtu7mnvyc2u4uxliq.datawarehouse.fabric.microsoft.com",
+                                    "artifactId": "c62e492d-7713-4a30-8b25-a01a7326a6d5",
+                                    "workspaceId": "d36c8373-90d7-4f67-b1b5-c0b54e52eb44"
+                                }
+                            }
+                        },
+                        "type": "DataWarehouseTable",
+                        "schema": []
+                    }
+                }
+            },
+            {
+                "name": "Lookup_Upper_Watermark",
+                "type": "Lookup",
+                "dependsOn": [
+                    {
+                        "activity": "Lookup_Last_Watermark",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "source": {
+                        "type": "DataWarehouseSource",
+                        "sqlReaderQuery": "\nSELECT\n    CONVERT(\n        VARCHAR(33),\n        MAX(modified_at),\n        126\n    ) AS upper_watermark\nFROM dbo.weather_wm_source;\n",
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                    },
+                    "datasetSettings": {
+                        "annotations": [],
+                        "linkedService": {
+                            "name": "windrose_wh",
+                            "properties": {
+                                "annotations": [],
+                                "type": "DataWarehouse",
+                                "typeProperties": {
+                                    "endpoint": "jneyfr7siekupcvcoqo24f3pv4-oobwzu6xsbtu7mnvyc2u4uxliq.datawarehouse.fabric.microsoft.com",
+                                    "artifactId": "c62e492d-7713-4a30-8b25-a01a7326a6d5",
+                                    "workspaceId": "d36c8373-90d7-4f67-b1b5-c0b54e52eb44"
+                                }
+                            }
+                        },
+                        "type": "DataWarehouseTable",
+                        "schema": []
+                    }
+                }
+            },
+            {
+                "name": "Apply_Incremental_Merge",
+                "type": "SqlServerStoredProcedure",
+                "dependsOn": [
+                    {
+                        "activity": "Lookup_Upper_Watermark",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "storedProcedureName": "[dbo].[usp_weather_incremental_sync]",
+                    "storedProcedureParameters": {
+                        "last_watermark": {
+                            "value": {
+                                "value": "@activity('Lookup_Last_Watermark').output.firstRow.last_watermark",
+                                "type": "Expression"
+                            },
+                            "type": "DateTime"
+                        },
+                        "upper_watermark": {
+                            "value": {
+                                "value": "@activity('Lookup_Upper_Watermark').output.firstRow.upper_watermark",
+                                "type": "Expression"
+                            },
+                            "type": "DateTime"
+                        }
+                    }
+                },
+                "linkedService": {
+                    "name": "windrose_wh",
+                    "properties": {
+                        "annotations": [],
+                        "type": "DataWarehouse",
+                        "typeProperties": {
+                            "endpoint": "jneyfr7siekupcvcoqo24f3pv4-oobwzu6xsbtu7mnvyc2u4uxliq.datawarehouse.fabric.microsoft.com",
+                            "artifactId": "c62e492d-7713-4a30-8b25-a01a7326a6d5",
+                            "workspaceId": "d36c8373-90d7-4f67-b1b5-c0b54e52eb44"
+                        }
+                    }
+                }
+            }
+        ],
+        "lastModifiedByObjectId": "b8d987d5-b33f-4b48-bcd9-c6d3e4757b51",
+        "lastPublishTime": "2026-12-01T06:49:48Z"
+    }
+}
